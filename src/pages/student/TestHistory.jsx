@@ -34,15 +34,33 @@ const TestHistory = () => {
     fetchHistory();
   }, [user]);
 
-  const viewPdfReport = (testName) => {
-    const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
-    const url = `${API_BASE_URL}/api/v1/reports/look/pdf?testName=${encodeURIComponent(testName)}&email=${encodeURIComponent(user?.email)}`;
-    setPdfUrl(url);
+  // Reports need a login, so load them with the token instead of opening a plain link
+  const loadPdf = async (action, testName) => {
+    try {
+      const response = await axiosInstance.get(`/api/v1/reports/${action}/pdf`, {
+        params: { testName, email: user?.email },
+        responseType: 'blob'
+      });
+      return URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+    } catch {
+      alert('Failed to load the report. Please try again.');
+      return null;
+    }
   };
 
-  const downloadPdfReport = (testName) => {
-    const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
-    window.open(`${API_BASE_URL}/api/v1/reports/download/pdf?testName=${encodeURIComponent(testName)}&email=${encodeURIComponent(user?.email)}`, '_blank');
+  const viewPdfReport = async (testName) => {
+    const url = await loadPdf('look', testName);
+    if (url) setPdfUrl(url);
+  };
+
+  const downloadPdfReport = async (testName) => {
+    const url = await loadPdf('download', testName);
+    if (!url) return;
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${testName}.pdf`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
 
   if (isLoading) return <Loader label="Loading exam logs..." />;

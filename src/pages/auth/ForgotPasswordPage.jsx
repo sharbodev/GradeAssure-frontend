@@ -22,7 +22,7 @@ const ForgotPasswordPage = () => {
     try {
       // GET api/v1/auth/sendcode?email=...
       await axiosInstance.get('/api/v1/auth/sendcode', { params: { email } });
-      setMessage('A verification code has been sent to your email.');
+      setMessage('If this email has an account, a code has been sent to it.');
       setStep(2);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to send code. Verify email exists.');
@@ -38,7 +38,7 @@ const ForgotPasswordPage = () => {
     setIsSubmitting(true);
     try {
       // GET api/v1/auth/changepassword?email=...&code=...
-      await axiosInstance.get('/api/v1/auth/changepassword', { params: { email, code } });
+      await axiosInstance.get('/api/v1/auth/changepassword', { params: { email, code: code.trim() } });
       setMessage('Code verified. Set your new password.');
       setStep(3);
     } catch (err) {
@@ -55,22 +55,14 @@ const ForgotPasswordPage = () => {
       setError('Passwords do not match.');
       return;
     }
-    if (password.length <= 6) {
-      setError('Password must be longer than 6 characters.');
+    if (password.length <= 6 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+      setError('Password must be longer than 6 characters, with an uppercase letter and a digit.');
       return;
     }
     setError('');
     setIsSubmitting(true);
     try {
-      // GET api/v1/auth/checkpassword?password1=...&password=...&email=...
-      // Note: password1 is new password, password is confirm password, email is email
-      await axiosInstance.get('/api/v1/auth/checkpassword', { 
-        params: { 
-          password1: password, 
-          password: confirmPassword, 
-          email 
-        } 
-      });
+      await axiosInstance.post('/api/v1/auth/reset-password', { email, code: code.trim(), password });
       setMessage('Password successfully changed. You can now login.');
       setTimeout(() => {
         navigate('/auth/login');
